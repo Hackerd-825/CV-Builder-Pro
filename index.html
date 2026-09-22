@@ -35,11 +35,13 @@ select option{background:#0f172a}
 .remove-btn:hover{background:#f8717122}
 .add-btn{width:100%;padding:8px;background:none;border:1px dashed #334155;border-radius:6px;color:#94a3b8;font-size:12px;cursor:pointer;margin-top:8px;transition:.15s;font-family:Arial}
 .add-btn:hover{border-color:#e07a5f;color:#e07a5f}
-.editor-footer{padding:14px 16px;border-top:1px solid #334155;flex-shrink:0;background:#0f172a}
+.editor-footer{padding:14px 16px;border-top:1px solid #334155;flex-shrink:0;background:#0f172a;display:flex;flex-direction:column;gap:8px}
 .btn-dl{display:block;width:100%;padding:11px;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700;background:#e07a5f;color:#fff;transition:.15s;font-family:Arial;letter-spacing:.3px}
 .btn-dl:hover{background:#c96a4f}
 .btn-dl:active{transform:scale(.98)}
-.color-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn-secondary{display:block;width:100%;padding:8px;border:1px solid #334155;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;background:#1e293b;color:#cbd5e1;transition:.15s;font-family:Arial;text-align:center}
+.btn-secondary:hover{background:#334155;color:#fff;border-color:#475569}
+.config-buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .hint{font-size:11px;color:#64748b;margin-top:4px;font-style:italic}
 
 /* PREVIEW */
@@ -157,6 +159,11 @@ select option{background:#0f172a}
   </div><!-- /tab-panels -->
   <div class="editor-footer">
     <button class="btn-dl" onclick="downloadPDF()">⬇ Télécharger en PDF</button>
+    <div class="config-buttons">
+      <button class="btn-secondary" onclick="exportConfig()">💾 Exporter config</button>
+      <button class="btn-secondary" onclick="document.getElementById('import-file').click()">📂 Importer config</button>
+      <input type="file" id="import-file" accept=".json" style="display:none" onchange="importConfig(event)">
+    </div>
   </div>
 </div>
 
@@ -400,9 +407,91 @@ function render() {
     : '<div class="empty">Ajoutez vos formations dans l\'onglet Parcours.</div>';
 }
 
+/* ── EXPORT / IMPORT CONFIG ── */
+function exportConfig() {
+  const config = {
+    prenom: document.getElementById('prenom').value,
+    nom: document.getElementById('nom').value,
+    titre: document.getElementById('titre').value,
+    email: document.getElementById('email').value,
+    phone: document.getElementById('phone').value,
+    adresse: document.getElementById('adresse').value,
+    web: document.getElementById('web').value,
+    profil: document.getElementById('profil').value,
+    skills: document.getElementById('skills').value,
+    qualites: document.getElementById('qualites').value,
+    colorSidebar: document.getElementById('colorSidebar').value,
+    skillStyle: document.getElementById('skillStyle').value,
+    qualStyle: document.getElementById('qualStyle').value,
+    exps: state.exps,
+    formations: state.formations,
+    langs: state.langs,
+    photoBase64: state.photoBase64
+  };
+
+  const prenomRaw = (config.prenom || 'prenom').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  const nomRaw = (config.nom || 'nom').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  const filename = `cv-${nomRaw}-${prenomRaw}-config.json`;
+
+  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(config, null, 2));
+  const dlAnchorElem = document.createElement('a');
+  dlAnchorElem.setAttribute("href", dataStr);
+  dlAnchorElem.setAttribute("download", filename);
+  document.body.appendChild(dlAnchorElem);
+  dlAnchorElem.click();
+  dlAnchorElem.remove();
+}
+
+function importConfig(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const config = JSON.parse(ev.target.result);
+      
+      document.getElementById('prenom').value = config.prenom || '';
+      document.getElementById('nom').value = config.nom || '';
+      document.getElementById('titre').value = config.titre || '';
+      document.getElementById('email').value = config.email || '';
+      document.getElementById('phone').value = config.phone || '';
+      document.getElementById('adresse').value = config.adresse || '';
+      document.getElementById('web').value = config.web || '';
+      document.getElementById('profil').value = config.profil || '';
+      document.getElementById('skills').value = config.skills || '';
+      document.getElementById('qualites').value = config.qualites || '';
+      if (config.colorSidebar) document.getElementById('colorSidebar').value = config.colorSidebar;
+      if (config.skillStyle) document.getElementById('skillStyle').value = config.skillStyle;
+      if (config.qualStyle) document.getElementById('qualStyle').value = config.qualStyle;
+
+      state.exps = config.exps || [];
+      state.formations = config.formations || [];
+      state.langs = config.langs || [];
+      state.photoBase64 = config.photoBase64 || null;
+
+      if (state.photoBase64) {
+        document.getElementById('photo-ph').style.display = 'none';
+        const img = document.getElementById('cv-img');
+        img.src = state.photoBase64;
+        img.style.display = 'block';
+      } else {
+        document.getElementById('photo-ph').style.display = 'flex';
+        document.getElementById('cv-img').style.display = 'none';
+      }
+
+      rebuildLists();
+      render();
+      alert('Configuration importée avec succès !');
+    } catch(err) {
+      alert('Erreur lors de la lecture du fichier de configuration JSON.');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
 /* ── EXPORT PDF ── */
 function downloadPDF() {
-  // S'assurer que la photo base64 est bien dans l'img avant capture
   const imgEl = document.getElementById('cv-img');
   if (state.photoBase64) {
     imgEl.src = state.photoBase64;
